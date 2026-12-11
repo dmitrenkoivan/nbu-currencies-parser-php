@@ -24,6 +24,18 @@ php nbu_parse_currencies.php --csv=nbu_currencies.csv
 php nbu_parse_currencies.php --json
 ```
 
+### Use as a PHP library
+
+```php
+<?php
+require_once 'nbu_parse_currencies.php';
+
+$currencies = nbu_fetch_currencies('both', 15);
+foreach ($currencies as $c) {
+    echo $c['letter_code'] . ' (' . $c['digital_code'] . '): ' . $c['name_en'] . "\n";
+}
+```
+
 ---
 
 ## Українською
