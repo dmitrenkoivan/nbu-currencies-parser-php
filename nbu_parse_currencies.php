@@ -4,16 +4,58 @@
 
 /**
  * EN: Parse all official currency codes (digital + letter) and names from the NBU website
- *     (bank.gov.ua/en/markets/exchangerates and bank.gov.ua/ua/markets/exchangerates).
- *     Strictly compatible with PHP 5.0 through PHP 8.4 (CLI and Web).
+ *     (bank.gov.ua/en/markets/exchangerates and bank.gov.ua/ua/markets/exchangerates),
+ *     supporting both current active currencies and historical dates in the past.
+ *     Strictly compatible with PHP 5.0 through PHP 8.4 (CLI and library include).
  *
  * UA: Парсинг усіх офіційних кодів валют (цифрових та літерних) і назв із сайту НБУ
- *     (bank.gov.ua/en/markets/exchangerates та bank.gov.ua/ua/markets/exchangerates).
- *     Повністю сумісний з PHP від 5.0 до 8.4 (CLI та Веб).
+ *     (bank.gov.ua/en/markets/exchangerates та bank.gov.ua/ua/markets/exchangerates)
+ *     із підтримкою як поточних, так і історичних дат у минулому.
+ *     Повністю сумісний з PHP від 5.0 до 8.4 (CLI та підключення як бібліотека).
  */
 
 define('NBU_HTML_EN_URL', 'https://bank.gov.ua/en/markets/exchangerates');
 define('NBU_HTML_UA_URL', 'https://bank.gov.ua/ua/markets/exchangerates');
+
+/**
+ * EN: Normalize a date string ('YYYY-MM-DD' or 'YYYYMMDD') to 'YYYY-MM-DD' for NBU HTML URLs.
+ * UA: Нормалізує дату ('YYYY-MM-DD' або 'YYYYMMDD') у формат 'YYYY-MM-DD' для URL сторінок НБУ.
+ *
+ * @param string $dateStr
+ * @return string Empty string if $dateStr is empty
+ * @throws Exception
+ */
+function nbu_normalize_date($dateStr)
+{
+    $clean = trim((string)$dateStr);
+    if ($clean === '') {
+        return '';
+    }
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $clean)) {
+        return $clean;
+    }
+    if (preg_match('/^(\d{4})(\d{2})(\d{2})$/', $clean, $m)) {
+        return $m[1] . '-' . $m[2] . '-' . $m[3];
+    }
+    throw new Exception('Invalid date format (expected YYYY-MM-DD or YYYYMMDD): ' . $clean);
+}
+
+/**
+ * EN: Build the NBU HTML URL for 'en' or 'ua', optionally for a past date.
+ * UA: Формує URL сторінки НБУ ('en' або 'ua'), опціонально для минулої дати.
+ *
+ * @param string $lang 'en' or 'ua'
+ * @param string $date Normalized 'YYYY-MM-DD' or empty
+ * @return string
+ */
+function nbu_build_html_url($lang, $date)
+{
+    $base = ($lang === 'ua') ? NBU_HTML_UA_URL : NBU_HTML_EN_URL;
+    if ($date === '') {
+        return $base;
+    }
+    return $base . '?date=' . rawurlencode($date) . '&period=daily';
+}
 
 /**
  * EN: Fetch raw HTML from a URL using cURL or file_get_contents() fallback.
@@ -31,7 +73,7 @@ function nbu_html_get($url, $timeout)
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
         curl_setopt($ch, CURLOPT_TIMEOUT, (int)$timeout);
-        curl_setopt($ch, CURLOPT_USERAGENT, 'nbu-currencies-parser-php/0.1');
+        curl_setopt($ch, CURLOPT_USERAGENT, 'nbu-currencies-parser-php/0.2');
         $body = curl_exec($ch);
         $err = curl_error($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -46,7 +88,7 @@ function nbu_html_get($url, $timeout)
         'http' => array(
             'method' => 'GET',
             'timeout' => (int)$timeout,
-            'header' => "User-Agent: nbu-currencies-parser-php/0.1\r\n"
+            'header' => "User-Agent: nbu-currencies-parser-php/0.2\r\n"
         )
     ));
     $body = @file_get_contents($url, false, $ctx);
@@ -73,9 +115,9 @@ function nbu_clean_cell($cellHtml)
 
 /**
  * EN: Parse <table id="exchangeRates"> rows from an NBU exchange-rates HTML page.
- *     Each row has 5 <td> cells: digital code, letter code, unit, currency name, rate.
+ *     Keeps rows even when currency name is blank on older historical HTML pages.
  * UA: Розбирає рядки таблиці <table id="exchangeRates"> зі сторінки курсів НБУ.
- *     Кожен рядок містить 5 комірок <td>: цифровий код, літерний код, одиниця, назва, курс.
+ *     Зберігає рядки навіть якщо назва валюти порожня на старих історичних сторінках.
  *
  * @param string $html
  * @return array List of associative arrays with keys: digital_code, letter_code, unit, name
@@ -111,7 +153,7 @@ function nbu_parse_exchange_table($html)
         $unit = nbu_clean_cell($cells[2]);
         $name = nbu_clean_cell($cells[3]);
 
-        if ($letter === '' || $name === '') {
+        if ($letter === '') {
             continue;
         }
         $rows[] = array(
@@ -126,26 +168,29 @@ function nbu_parse_exchange_table($html)
 }
 
 /**
- * EN: Fetch and parse NBU currencies in 'en', 'ua', or 'both' (merged EN + UA names).
- * UA: Завантажує та парсить валюти НБУ для 'en', 'ua' або 'both' (об'єднані EN + UA назви).
+ * EN: Fetch and parse NBU currencies for a specific date (or latest when $date is empty).
+ * UA: Завантажує та парсить валюти НБУ на конкретну дату (або поточні, якщо $date порожній).
  *
- * @param string $lang 'en', 'ua', or 'both'
+ * @param string $lang    'en', 'ua', or 'both'
  * @param int    $timeout
+ * @param string $date    Optional 'YYYY-MM-DD' or 'YYYYMMDD'
  * @return array
  * @throws Exception
  */
-function nbu_fetch_currencies($lang = 'both', $timeout = 15)
+function nbu_fetch_currencies($lang = 'both', $timeout = 15, $date = '')
 {
     $mode = strtolower(trim($lang));
+    $normDate = nbu_normalize_date($date);
+
     if ($mode === 'en') {
-        return nbu_parse_exchange_table(nbu_html_get(NBU_HTML_EN_URL, $timeout));
+        return nbu_parse_exchange_table(nbu_html_get(nbu_build_html_url('en', $normDate), $timeout));
     }
     if ($mode === 'ua') {
-        return nbu_parse_exchange_table(nbu_html_get(NBU_HTML_UA_URL, $timeout));
+        return nbu_parse_exchange_table(nbu_html_get(nbu_build_html_url('ua', $normDate), $timeout));
     }
 
-    $enRows = nbu_parse_exchange_table(nbu_html_get(NBU_HTML_EN_URL, $timeout));
-    $uaRows = nbu_parse_exchange_table(nbu_html_get(NBU_HTML_UA_URL, $timeout));
+    $enRows = nbu_parse_exchange_table(nbu_html_get(nbu_build_html_url('en', $normDate), $timeout));
+    $uaRows = nbu_parse_exchange_table(nbu_html_get(nbu_build_html_url('ua', $normDate), $timeout));
 
     $uaByCode = array();
     foreach ($uaRows as $r) {
@@ -164,6 +209,46 @@ function nbu_fetch_currencies($lang = 'both', $timeout = 15)
         );
     }
     return $merged;
+}
+
+/**
+ * EN: Fetch current active currencies plus non-active currencies from past snapshot dates.
+ * UA: Завантажує поточні активні валюти та неактивні валюти з історичних дат.
+ *
+ * @param string $lang
+ * @param array  $historicalDates List of 'YYYY-MM-DD' dates
+ * @param int    $timeout
+ * @return array
+ * @throws Exception
+ */
+function nbu_fetch_with_historical($lang = 'both', $historicalDates = array(), $timeout = 15)
+{
+    $current = nbu_fetch_currencies($lang, $timeout, '');
+    $byCode = array();
+    foreach ($current as $row) {
+        $row['status'] = 'active';
+        $row['seen_date'] = 'current';
+        $byCode[$row['letter_code']] = $row;
+    }
+
+    foreach ($historicalDates as $hDate) {
+        $norm = nbu_normalize_date($hDate);
+        if ($norm === '') {
+            continue;
+        }
+        $histRows = nbu_fetch_currencies($lang, $timeout, $norm);
+        foreach ($histRows as $row) {
+            $code = $row['letter_code'];
+            if (!isset($byCode[$code])) {
+                $row['status'] = 'historical';
+                $row['seen_date'] = $norm;
+                $byCode[$code] = $row;
+            }
+        }
+    }
+
+    ksort($byCode);
+    return array_values($byCode);
 }
 
 /**
@@ -190,8 +275,8 @@ function nbu_export_csv($currencies, $filePath)
 }
 
 /**
- * EN: CLI entry point (--lang=both|en|ua, --csv=path.csv, --json).
- * UA: Точка входу CLI (--lang=both|en|ua, --csv=path.csv, --json).
+ * EN: CLI entry point (--lang=both|en|ua, --date=YYYY-MM-DD, --include-historical, --dates=..., --csv=..., --json).
+ * UA: Точка входу CLI (--lang=both|en|ua, --date=YYYY-MM-DD, --include-historical, --dates=..., --csv=..., --json).
  *
  * @param array $argv
  * @return int
@@ -199,12 +284,22 @@ function nbu_export_csv($currencies, $filePath)
 function nbu_parser_cli($argv)
 {
     $lang = 'both';
+    $date = '';
+    $includeHist = false;
+    $histDates = array('2005-01-15', '2010-01-15', '2016-01-15');
     $csvPath = '';
     $asJson = false;
 
     foreach (array_slice($argv, 1) as $arg) {
         if (strpos($arg, '--lang=') === 0) {
             $lang = substr($arg, 7);
+        } elseif (strpos($arg, '--date=') === 0) {
+            $date = substr($arg, 7);
+        } elseif ($arg === '--include-historical') {
+            $includeHist = true;
+        } elseif (strpos($arg, '--dates=') === 0) {
+            $includeHist = true;
+            $histDates = explode(',', substr($arg, 8));
         } elseif (strpos($arg, '--csv=') === 0) {
             $csvPath = substr($arg, 6);
         } elseif ($arg === '--json') {
@@ -213,7 +308,11 @@ function nbu_parser_cli($argv)
     }
 
     try {
-        $currencies = nbu_fetch_currencies($lang, 15);
+        if ($includeHist && $date === '') {
+            $currencies = nbu_fetch_with_historical($lang, $histDates, 15);
+        } else {
+            $currencies = nbu_fetch_currencies($lang, 15, $date);
+        }
         if ($csvPath !== '') {
             nbu_export_csv($currencies, $csvPath);
             if (!$asJson) {
@@ -232,10 +331,11 @@ function nbu_parser_cli($argv)
 
     echo "Parsed " . count($currencies) . " NBU currencies:\n";
     foreach ($currencies as $c) {
+        $statusTag = isset($c['status']) ? (' [' . $c['status'] . ']') : '';
         if (isset($c['name_en'])) {
-            echo sprintf("  %-3s | %-3s | %-30s | %s\n", $c['letter_code'], $c['digital_code'], $c['name_en'], $c['name_ua']);
+            echo sprintf("  %-3s | %-3s | %-30s | %s%s\n", $c['letter_code'], $c['digital_code'], $c['name_en'], $c['name_ua'], $statusTag);
         } else {
-            echo sprintf("  %-3s | %-3s | %s\n", $c['letter_code'], $c['digital_code'], $c['name']);
+            echo sprintf("  %-3s | %-3s | %s%s\n", $c['letter_code'], $c['digital_code'], $c['name'], $statusTag);
         }
     }
     return 0;
