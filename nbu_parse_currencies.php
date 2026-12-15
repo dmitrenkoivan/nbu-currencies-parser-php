@@ -290,18 +290,30 @@ function nbu_parser_cli($argv)
     $csvPath = '';
     $asJson = false;
 
-    foreach (array_slice($argv, 1) as $arg) {
+    $args = array_slice($argv, 1);
+    $n = count($args);
+    for ($i = 0; $i < $n; $i++) {
+        $arg = $args[$i];
         if (strpos($arg, '--lang=') === 0) {
             $lang = substr($arg, 7);
+        } elseif ($arg === '--lang' && $i + 1 < $n) {
+            $lang = $args[++$i];
         } elseif (strpos($arg, '--date=') === 0) {
             $date = substr($arg, 7);
+        } elseif ($arg === '--date' && $i + 1 < $n) {
+            $date = $args[++$i];
         } elseif ($arg === '--include-historical') {
             $includeHist = true;
         } elseif (strpos($arg, '--dates=') === 0) {
             $includeHist = true;
             $histDates = explode(',', substr($arg, 8));
+        } elseif ($arg === '--dates' && $i + 1 < $n) {
+            $includeHist = true;
+            $histDates = explode(',', $args[++$i]);
         } elseif (strpos($arg, '--csv=') === 0) {
             $csvPath = substr($arg, 6);
+        } elseif ($arg === '--csv' && $i + 1 < $n) {
+            $csvPath = $args[++$i];
         } elseif ($arg === '--json') {
             $asJson = true;
         }
@@ -341,6 +353,6 @@ function nbu_parser_cli($argv)
     return 0;
 }
 
-if (php_sapi_name() === 'cli' && isset($argv) && realpath($argv[0]) === realpath(__FILE__)) {
+if (php_sapi_name() === 'cli' && isset($argv) && isset($argv[0]) && realpath($argv[0]) === realpath(__FILE__)) {
     exit(nbu_parser_cli($argv));
 }
