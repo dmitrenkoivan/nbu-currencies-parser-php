@@ -57,6 +57,52 @@ php nbu_parse_currencies.php --lang=ua --csv=nbu_currencies.csv
 
 ---
 
+## Current Active NBU Currencies / Поточні активні валюти НБУ (41 currencies)
+
+| Code (`cc`) | Numeric (`r030`) | English Name | Назва українською |
+|---|---|---|---|
+| `AED` | `784` | UAE Dirham | Дирхам ОАЕ |
+| `AUD` | `036` | Australian Dollar | Австралійський долар |
+| `AZN` | `944` | Azerbaijan Manat | Азербайджанський манат |
+| `BDT` | `050` | Taka | Така |
+| `CAD` | `124` | Canadian Dollar | Канадський долар |
+| `CHF` | `756` | Swiss Franc | Швейцарський франк |
+| `CNY` | `156` | Yuan Renminbi | Юань Женьміньбі |
+| `CZK` | `203` | Czech Koruna | Чеська крона |
+| `DKK` | `208` | Danish Krone | Данська крона |
+| `DZD` | `012` | Algerian Dinar | Алжирський динар |
+| `EGP` | `818` | Egyptian Pound | Єгипетський фунт |
+| `EUR` | `978` | Euro | Євро |
+| `GBP` | `826` | Pound Sterling | Фунт стерлінгів |
+| `GEL` | `981` | Lari | Ларі |
+| `HKD` | `344` | Hong Kong Dollar | Гонконгівський долар |
+| `HUF` | `348` | Forint | Форинт |
+| `IDR` | `360` | Rupiah | Рупія |
+| `ILS` | `376` | New Israeli Sheqel | Новий ізраїльський шекель |
+| `INR` | `356` | Indian Rupee | Індійська рупія |
+| `JPY` | `392` | Yen | Єна |
+| `KRW` | `410` | Won | Вона |
+| `KZT` | `398` | Tenge | Теньге |
+| `LBP` | `422` | Lebanese Pound | Ліванський фунт |
+| `MDL` | `498` | Moldovan Leu | Молдовський лей |
+| `MXN` | `484` | Mexican Peso | Мексиканське песо |
+| `MYR` | `458` | Malaysian Ringgit | Малайзійський ринггіт |
+| `NOK` | `578` | Norwegian Krone | Норвезька крона |
+| `NZD` | `554` | New Zealand Dollar | Новозеландський долар |
+| `PLN` | `985` | Zloty | Злотий |
+| `RON` | `946` | Romanian Leu | Румунський лей |
+| `RSD` | `941` | Serbian Dinar | Сербський динар |
+| `SAR` | `682` | Saudi Riyal | Саудівський ріял |
+| `SEK` | `752` | Swedish Krona | Шведська крона |
+| `SGD` | `702` | Singapore Dollar | Сінгапурський долар |
+| `THB` | `764` | Baht | Бат |
+| `TND` | `788` | Tunisian Dinar | Туніський динар |
+| `TRY` | `949` | Turkish Lira | Турецька ліра |
+| `USD` | `840` | US Dollar | Долар США |
+| `VND` | `704` | Dong | Донг |
+| `XDR` | `960` | SDR (Special Drawing Right) | СПЗ (спеціальні права запозичення) |
+| `ZAR` | `710` | Rand | Ренд |
+
 ## Non-Active / Historical NBU Currencies (Observed in 2005, 2010, 2016 Snapshots)
 
 Currencies that appeared on `bank.gov.ua` in the past (`2005-01-15`, `2010-01-15`, `2016-01-15`) and are no longer in the current active list (`45` active + `35` historical = `80` total):
